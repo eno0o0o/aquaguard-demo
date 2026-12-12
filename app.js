@@ -238,15 +238,17 @@ function drawMain() {
 function drawTimeline() {
   const ctx = tlC.getContext("2d"), r = sizeCanvas(tlC), W = tlC.width, H = tlC.height; ctx.clearRect(0, 0, W, H);
   const cam = S.main; if (!cam) return;
-  const L = 78 * r, rows = [["流區", "zone", ORANGE], ["人在流區", "inz", "#f0848a"], ["溺水", "drown", DROWN], ["警報", "alarm", RED]], rh = 11 * r, gap = 6 * r, sec = cam.res.sec || 1;
+  const t = cam.el.currentTime, L = 78 * r, rows = [["流區", "zone", ORANGE], ["人在流區", "inz", "#f0848a"], ["溺水", "drown", DROWN], ["警報", "alarm", RED]], rh = 11 * r, gap = 6 * r, sec = cam.res.sec || 1;
   ctx.font = `${12 * r}px sans-serif`; ctx.textBaseline = "middle";
   rows.forEach(([lab, k, col], i) => {
     const y = 4 * r + i * (rh + gap);
     ctx.fillStyle = "#93a6c2"; ctx.fillText(lab, 0, y + rh / 2);
     ctx.fillStyle = "#15305a"; ctx.fillRect(L, y, W - L, rh);
-    ctx.fillStyle = col; for (const [a, b] of cam.seg[k]) ctx.fillRect(L + a / sec * (W - L), y, Math.max(1.5 * r, (b - a) / sec * (W - L)), rh);
+    // 只畫到目前播放位置（白線）為止：還沒播到的時段不先顯示顏色
+    ctx.fillStyle = col; for (const [a, b0] of cam.seg[k]) { if (a > t) continue; const b = Math.min(b0, t);
+      ctx.fillRect(L + a / sec * (W - L), y, Math.max(1.5 * r, (b - a) / sec * (W - L)), rh); }
   });
-  const px = L + cam.el.currentTime / sec * (W - L); ctx.fillStyle = "#fff"; ctx.fillRect(px - r, 0, 2 * r, H);
+  const px = L + t / sec * (W - L); ctx.fillStyle = "#fff"; ctx.fillRect(px - r, 0, 2 * r, H);
   $("#tlTime").textContent = `${cam.v.camera} · ${mmss(cam.el.currentTime)} / ${mmss(sec)}`;
 }
 tlC.addEventListener("click", e => {
