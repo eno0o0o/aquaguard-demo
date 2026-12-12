@@ -6,8 +6,8 @@
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#0e1318",
- "theme_color": "#0e1318",
+ "background_color": "#031531",
+ "theme_color": "#031531",
  "description": "自動標示疑似離岸流區，有人進入時發出警報（原型展示）。",
  "icons": [
   {

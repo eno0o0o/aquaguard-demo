@@ -229,8 +229,8 @@ function drawTimeline() {
   ctx.font = `${12 * r}px sans-serif`; ctx.textBaseline = "middle";
   rows.forEach(([lab, k, col], i) => {
     const y = 4 * r + i * (rh + gap);
-    ctx.fillStyle = "#8b98a5"; ctx.fillText(lab, 0, y + rh / 2);
-    ctx.fillStyle = "#222b34"; ctx.fillRect(L, y, W - L, rh);
+    ctx.fillStyle = "#93a6c2"; ctx.fillText(lab, 0, y + rh / 2);
+    ctx.fillStyle = "#15305a"; ctx.fillRect(L, y, W - L, rh);
     ctx.fillStyle = col; for (const [a, b] of cam.seg[k]) ctx.fillRect(L + a / sec * (W - L), y, Math.max(1.5 * r, (b - a) / sec * (W - L)), rh);
   });
   const px = L + cam.el.currentTime / sec * (W - L); ctx.fillStyle = "#fff"; ctx.fillRect(px - r, 0, 2 * r, H);

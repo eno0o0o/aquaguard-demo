@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AquaGuard 展示版</title>
-<link rel="stylesheet" href="style.css?v=20261212164229">
+<link rel="stylesheet" href="style.css?v=20261212172956">
+<link rel="icon" href="icons/favicon-32.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0e1318">
+<meta name="theme-color" content="#031531">
 <meta name="description" content="AquaGuard 水域安全 AI 偵測系統展示版：自動標示疑似離岸流區，有人進入時發出警報。">
-<link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand">AquaGuard <span class="ver">v0.1 原型</span></div>
+  <div class="brand"><img src="logo_mark.png" alt=""><span class="word">AquaGuard</span><span class="ver">v0.1 原型</span></div>
   <nav id="nav">
     <button data-view="console" class="on">值班畫面</button>
     <button data-view="library" class="fullonly">影片與分析</button>
@@ -41,6 +41,7 @@
           <div class="disclaimer">疑似 · 僅供輔助判斷</div>
           <div id="credit" class="credit hidden"></div>
           <div id="startOverlay" class="overlay hidden">
+            <img class="startlogo" src="logo_mark_lg.png" alt="AquaGuard">
             <button id="startBtn" class="primary big">開始值班（播放全部鏡頭）</button>
             <p>影片會循環播放，模擬即時畫面；按下後才會開啟警示音。</p>
           </div>
@@ -158,6 +159,6 @@
   </section>
 </main>
 <script>window.AG_STATIC = true;</script>
-<script src="app.js?v=20261212164229"></script>
+<script src="app.js?v=20261212172956"></script>
 </body>
 </html>
