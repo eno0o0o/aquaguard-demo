@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AquaGuard 展示版</title>
-<link rel="stylesheet" href="style.css?v=20261212180412">
+<link rel="stylesheet" href="style.css?v=20261212181932">
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#031531">
@@ -51,8 +51,6 @@
           </div>
         </div>
         <div class="controls">
-          <button id="playBtn" class="ghost small">播放全部</button>
-          <button id="restartBtn" class="ghost small">全部從頭</button>
           <span id="mainInfo" class="maininfo"></span>
           <span class="spacer"></span>
           <span class="layers">圖層：
@@ -64,7 +62,7 @@
         <div class="thumbs" id="thumbs"></div>
         <div class="timeline">
           <canvas id="tl"></canvas>
-          <div class="legend"><span><i class="sw zone"></i>有疑似離岸流</span><span><i class="sw inz"></i>有人在流區</span><span><i class="sw alarm"></i>警報</span><span>點一下跳到該時間</span><span id="tlTime" class="tltime"></span></div>
+          <div class="legend"><span><i class="sw zone"></i>有疑似離岸流</span><span><i class="sw inz"></i>有人在流區</span><span><i class="sw drown"></i>疑似溺水</span><span><i class="sw alarm"></i>警報</span><span>點一下跳到該時間</span><span id="tlTime" class="tltime"></span></div>
         </div>
       </div>
       <aside class="queue">
@@ -159,6 +157,6 @@
   </section>
 </main>
 <script>window.AG_STATIC = true;</script>
-<script src="app.js?v=20261212180412"></script>
+<script src="app.js?v=20261212181932"></script>
 </body>
 </html>

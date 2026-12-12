@@ -70,10 +70,10 @@ input.credit-in { width: 230px !important; }
 .thumb.hint { border-color: var(--orange); border-style: dashed; }
 .thumb.device { border-color: var(--gray); border-style: dashed; }
 .timeline { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 6px; }
-.timeline canvas { width: 100%; height: 64px; display: block; cursor: pointer; }
+.timeline canvas { width: 100%; height: 74px; display: block; cursor: pointer; }
 .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 4px; flex-wrap: wrap; }
 .legend .sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-.sw.zone { background: var(--orange); } .sw.inz { background: #f0848a; } .sw.alarm { background: var(--red); }
+.sw.zone { background: var(--orange); } .sw.inz { background: #f0848a; } .sw.drown { background: #b57bee; } .sw.alarm { background: var(--red); }
 .tltime { margin-left: auto; font-variant-numeric: tabular-nums; }
 
 /* 警報佇列 */
@@ -157,7 +157,7 @@ body.static .fullonly, body.static .clipcol { display: none !important; }
   .credit { left: 6px; max-width: 62%; } .disclaimer { right: 6px; }
   .controls { gap: 6px; } .layers label { margin-left: 6px; } .maininfo { display: none; }
   .thumbs { min-height: 66px; gap: 8px; } .thumb { flex: 0 0 116px; height: 66px; }
-  .timeline canvas { height: 58px; }
+  .timeline canvas { height: 70px; }
   .queue { max-height: none; padding: 10px; }
   .card .acts button { padding: 12px 0; font-size: 15px; }
   .card img { max-height: 160px; object-fit: cover; }

@@ -2,7 +2,7 @@
 "use strict";
 const $ = (s, el = document) => el.querySelector(s);
 const ESCALATE_S = 30;            // 警報多久沒確認就標示逾時（秒）
-const ORANGE = "#f5a524", RED = "#e5484d", GREEN = "#3fb950";
+const ORANGE = "#f5a524", RED = "#e5484d", GREEN = "#3fb950", DROWN = "#b57bee";
 const STATUS = { new: "未分析", converting: "轉檔中", queued: "排隊中", analyzing: "分析中", done: "完成", error: "失敗", cancelled: "已取消" };
 
 const S = {
@@ -124,12 +124,13 @@ function frameAt(cam, t) {
   return j >= 0 ? cam.res.frames[j] : null;
 }
 function segments(cam) {  // 時間軸色帶：[開始, 結束] 的合併區段
-  const F = cam.res.frames, sec = cam.res.sec, out = { zone: [], inz: [], alarm: [] };
+  const F = cam.res.frames, sec = cam.res.sec, out = { zone: [], inz: [], drown: [], alarm: [] };
   const push = (arr, a, b) => { const l = arr[arr.length - 1]; if (l && a - l[1] < .3) l[1] = b; else arr.push([a, b]); };
   F.forEach((f, i) => {
     const a = f.t, b = i + 1 < F.length ? F[i + 1].t : sec;
     if (f.z >= 0) push(out.zone, a, b);
-    if (f.p.some(p => p[5]) || f.lost) push(out.inz, a, b);
+    if (f.p.some(p => p[5] && !p[7])) push(out.inz, a, b);      // p[7]：疑似溺水（概念模擬）
+    if (f.p.some(p => p[7]) || f.lost) push(out.drown, a, b);
   });
   cam.res.events.forEach(e => out.alarm.push([e.start, e.end]));
   return out;
@@ -181,11 +182,8 @@ function setDevice(cam, msg) {
 // ---------------- 播放控制 ----------------
 function playAll(on) {
   S.playing = on; S.cams.forEach(c => on ? c.el.play().catch(() => { }) : c.el.pause());
-  $("#playBtn").textContent = on ? "暫停全部" : "播放全部";
 }
 $("#startBtn").onclick = () => { S.started = true; ensureAudio(); $("#startOverlay").classList.add("hidden"); playAll(true); if (!opIn.value) opIn.classList.add("need"); };
-$("#playBtn").onclick = () => { if (!S.started) return $("#startBtn").click(); ensureAudio(); playAll(!S.playing); };
-$("#restartBtn").onclick = () => { S.cams.forEach(c => { c.el.currentTime = 0; }); };
 document.querySelectorAll("[data-layer]").forEach(cb => cb.onchange = () => { S.layers[cb.dataset.layer] = cb.checked; });
 
 // ---------------- 繪圖 ----------------
@@ -240,7 +238,7 @@ function drawMain() {
 function drawTimeline() {
   const ctx = tlC.getContext("2d"), r = sizeCanvas(tlC), W = tlC.width, H = tlC.height; ctx.clearRect(0, 0, W, H);
   const cam = S.main; if (!cam) return;
-  const L = 78 * r, rows = [["流區", "zone", ORANGE], [cam.res.sim ? "疑似溺水" : "人在流區", "inz", "#f0848a"], ["警報", "alarm", RED]], rh = 12 * r, gap = 8 * r, sec = cam.res.sec || 1;
+  const L = 78 * r, rows = [["流區", "zone", ORANGE], ["人在流區", "inz", "#f0848a"], ["溺水", "drown", DROWN], ["警報", "alarm", RED]], rh = 11 * r, gap = 6 * r, sec = cam.res.sec || 1;
   ctx.font = `${12 * r}px sans-serif`; ctx.textBaseline = "middle";
   rows.forEach(([lab, k, col], i) => {
     const y = 4 * r + i * (rh + gap);
