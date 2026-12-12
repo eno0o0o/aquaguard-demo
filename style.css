@@ -171,3 +171,4 @@ body.static .fullonly, body.static .clipcol { display: none !important; }
 .prose h1 { color: var(--gold-hi); }
 @media (max-width: 860px) { .brand img { height: 26px; } .startlogo { width: 150px; } }
 @media (max-width: 860px) { .overlay { padding: 10px; gap: 8px; } .overlay p { font-size: 11px; } }
+.disclaimer.sim { background: rgba(229, 72, 77, .85); color: #fff; }

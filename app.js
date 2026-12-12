@@ -129,7 +129,7 @@ function segments(cam) {  // 時間軸色帶：[開始, 結束] 的合併區段
   F.forEach((f, i) => {
     const a = f.t, b = i + 1 < F.length ? F[i + 1].t : sec;
     if (f.z >= 0) push(out.zone, a, b);
-    if (f.p.some(p => p[5])) push(out.inz, a, b);
+    if (f.p.some(p => p[5]) || f.lost) push(out.inz, a, b);
   });
   cam.res.events.forEach(e => out.alarm.push([e.start, e.end]));
   return out;
@@ -199,9 +199,20 @@ function drawScene(ctx, cam, x, y, w, h, scale = 1) {
     ctx.closePath(); ctx.fillStyle = "rgba(245,165,36,.20)"; ctx.fill("evenodd");
     ctx.setLineDash([8 * scale, 5 * scale]); ctx.lineWidth = 2 * scale; ctx.strokeStyle = ORANGE; ctx.stroke(); ctx.restore();
   }
-  if (S.layers.box) for (const [x1, y1, x2, y2, id, inz] of fr.p) {
+  const tag = (tx, bx, by) => {
+    ctx.font = `bold ${Math.round(13 * scale)}px sans-serif`; const tw = ctx.measureText(tx).width + 8 * scale;
+    ctx.fillStyle = RED; ctx.fillRect(bx, by - 18 * scale, tw, 17 * scale); ctx.fillStyle = "#fff"; ctx.fillText(tx, bx + 4 * scale, by - 5 * scale);
+  };
+  if (S.layers.box && fr.lost) {  // 疑似溺水者沒入水中、偵測不到：標示最後位置
+    const [x1, y1, x2, y2] = fr.lost, cx = x + (x1 + x2) / 2 * w, cy = y + (y1 + y2) / 2 * h, rr = Math.max(14 * scale, (x2 - x1) * w);
+    ctx.save(); ctx.setLineDash([5 * scale, 4 * scale]); ctx.lineWidth = 2.5 * scale; ctx.strokeStyle = RED;
+    ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); tag("最後位置", cx - rr, cy - rr - 2 * scale);
+  }
+  if (S.layers.box) for (const [x1, y1, x2, y2, id, inz, , dr] of fr.p) {
+    const pad = dr ? 6 * scale : 0;
     ctx.strokeStyle = inz ? RED : GREEN; ctx.lineWidth = (inz ? 3 : 1.5) * scale;
-    ctx.strokeRect(x + x1 * w, y + y1 * h, (x2 - x1) * w, (y2 - y1) * h);
+    ctx.strokeRect(x + x1 * w - pad, y + y1 * h - pad, (x2 - x1) * w + 2 * pad, (y2 - y1) * h + 2 * pad);
+    if (dr) { tag("疑似溺水", x + x1 * w - pad, y + y1 * h - pad - 2 * scale); continue; }
     if (S.layers.id && id >= 0) {
       ctx.font = `${Math.round(12 * scale)}px sans-serif`; const tx = String(id), tw = ctx.measureText(tx).width + 6 * scale;
       ctx.fillStyle = inz ? RED : "rgba(0,0,0,.6)"; ctx.fillRect(x + x1 * w, y + y1 * h - 15 * scale, tw, 15 * scale);
@@ -229,7 +240,7 @@ function drawMain() {
 function drawTimeline() {
   const ctx = tlC.getContext("2d"), r = sizeCanvas(tlC), W = tlC.width, H = tlC.height; ctx.clearRect(0, 0, W, H);
   const cam = S.main; if (!cam) return;
-  const L = 78 * r, rows = [["流區", "zone", ORANGE], ["人在流區", "inz", "#f0848a"], ["警報", "alarm", RED]], rh = 12 * r, gap = 8 * r, sec = cam.res.sec || 1;
+  const L = 78 * r, rows = [["流區", "zone", ORANGE], [cam.res.sim ? "疑似溺水" : "人在流區", "inz", "#f0848a"], ["警報", "alarm", RED]], rh = 12 * r, gap = 8 * r, sec = cam.res.sec || 1;
   ctx.font = `${12 * r}px sans-serif`; ctx.textBaseline = "middle";
   rows.forEach(([lab, k, col], i) => {
     const y = 4 * r + i * (rh + gap);
@@ -253,7 +264,7 @@ function tickCam(cam) {
   }
   cam.lastT = t;
   const fr = frameAt(cam, t), ev = evs.find(e => e.start <= t && t < e.end);
-  cam.nIn = fr ? fr.p.filter(p => p[5]).length : 0; cam.ev = ev || null;
+  cam.nIn = fr ? fr.p.filter(p => p[5]).length : 0; cam.lost = !!(fr && fr.lost); cam.ev = ev || null;
   if (ev && !cam.raised.has(ev.idx)) raise(cam, ev);
   const state = ev ? "alarm" : fr && fr.z >= 0 ? "hint" : "ok";
   if (state !== cam.state) { cam.state = state; renderSide(); }
@@ -308,9 +319,15 @@ function updateCardText() {
     const active = c.cam.ev === c.ev, t = c.cam.el.currentTime, wait = now() - c.raisedAt, over = wait >= ESCALATE_S;
     if (active) c.peak = Math.max(c.peak || 0, c.cam.nIn);
     const n = active && c.cam.nIn ? c.cam.nIn : (c.peak || c.ev.max_in_zone);
+    if (c.ev.kind === "drowning") {
+      c.el.querySelector(".t1").textContent = `${c.cam.v.camera} · 疑似溺水（概念模擬）`;
+      c.el.querySelector(".t2").textContent = active ? `警報 · ${c.cam.lost ? "人已沒入水中，請前往最後位置" : "持續掙扎、無法前進"} · 已持續 ${Math.max(0, t - c.ev.start).toFixed(0)} 秒`
+        : `警報已結束 · 持續 ${(c.ev.end - c.ev.start).toFixed(0)} 秒 · 影片 ${mmss(c.ev.start)}`;
+    } else {
     c.el.querySelector(".t1").textContent = active && c.cam.nIn ? `${c.cam.v.camera} · ${n} 人在疑似離岸流區` : `${c.cam.v.camera} · 曾有 ${n} 人在疑似離岸流區`;
     c.el.querySelector(".t2").textContent = active ? `警報 · 已持續 ${Math.max(0, t - c.ev.start).toFixed(0)} 秒 · 影片 ${mmss(c.ev.start)}`
       : `警報已結束 · 持續 ${(c.ev.end - c.ev.start).toFixed(0)} 秒 · 影片 ${mmss(c.ev.start)}`;
+    }
     c.el.querySelector(".t3").textContent = over ? `已 ${wait.toFixed(0)} 秒未確認：正式版會自動通知下一位救生員` : `等待確認 ${wait.toFixed(0)} 秒`;
     c.el.classList.toggle("over", over);
   }
@@ -331,11 +348,15 @@ function loop() {
   drawMain(); drawTimeline();
   const cam = S.main, b = $("#banner"), wrap = $("#mainwrap");
   if (cam && cam.state === "alarm") {
-    b.className = "banner alarm"; b.textContent = `警報 · ${cam.v.camera} · ${cam.nIn ? cam.nIn + " 人在疑似離岸流區" : "剛才有人在流區，持續監看"} · 已持續 ${Math.max(0, cam.el.currentTime - cam.ev.start).toFixed(0)} 秒`;
+    const what = cam.ev.kind === "drowning" ? `疑似溺水（概念模擬）${cam.lost ? " · 人已沒入水中，標示最後位置" : ""}`
+      : cam.nIn ? cam.nIn + " 人在疑似離岸流區" : "剛才有人在流區，持續監看";
+    b.className = "banner alarm"; b.textContent = `警報 · ${cam.v.camera} · ${what} · 已持續 ${Math.max(0, cam.el.currentTime - cam.ev.start).toFixed(0)} 秒`;
   } else if (cam && cam.state === "hint") { b.className = "banner hint"; b.textContent = `${cam.v.camera} · 疑似離岸流 · 目前無人在流區`; }
   else b.className = "banner hidden";
   wrap.classList.toggle("alarm", !!cam && cam.state === "alarm");
   $("#mainInfo").textContent = cam ? `主畫面：${cam.v.camera}（${cam.res.sens_label}）` : "";
+  const dc = $(".disclaimer"), dt = cam && cam.res.sim ? "概念模擬 · 溺水者為電腦合成" : "疑似 · 僅供輔助判斷";
+  if (dc.textContent !== dt) { dc.textContent = dt; dc.classList.toggle("sim", !!(cam && cam.res.sim)); }
   const cr = $("#credit"), ct = cam && cam.v.credit ? `影片來源：${cam.v.credit}` : "";
   if (cr.textContent !== ct) { cr.textContent = ct; cr.classList.toggle("hidden", !ct); }
   if (performance.now() - lastUi > 250) { lastUi = performance.now(); updateCardText(); }
