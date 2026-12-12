@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaGuard 展示版</title>
+<link rel="stylesheet" href="style.css?v=20261212164229">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e1318">
+<meta name="description" content="AquaGuard 水域安全 AI 偵測系統展示版：自動標示疑似離岸流區，有人進入時發出警報。">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AquaGuard">
+</head>
+<body>
+<header class="top">
+  <div class="brand">AquaGuard <span class="ver">v0.1 原型</span></div>
+  <nav id="nav">
+    <button data-view="console" class="on">值班畫面</button>
+    <button data-view="library" class="fullonly">影片與分析</button>
+    <button data-view="log">事件紀錄</button>
+    <button data-view="about">能力與限制</button>
+  </nav>
+  <div class="meta" id="meta"></div>
+  <label class="op">值班人員 <input id="operator" placeholder="輸入姓名" maxlength="40"></label>
+  <button id="soundBtn" class="ghost small"></button>
+  <div id="clock" class="clock"></div>
+</header>
+
+<main>
+  <!-- 值班畫面 -->
+  <section id="view-console" class="view on">
+    <div class="console">
+      <div class="stage">
+        <div class="mainwrap" id="mainwrap">
+          <canvas id="main"></canvas>
+          <div id="banner" class="banner hidden"></div>
+          <div class="disclaimer">疑似 · 僅供輔助判斷</div>
+          <div id="credit" class="credit hidden"></div>
+          <div id="startOverlay" class="overlay hidden">
+            <button id="startBtn" class="primary big">開始值班（播放全部鏡頭）</button>
+            <p>影片會循環播放，模擬即時畫面；按下後才會開啟警示音。</p>
+          </div>
+          <div id="empty" class="overlay">
+            <p>還沒有分析好的影片。</p>
+            <button class="primary" data-goto="library">到「影片與分析」匯入 MP4</button>
+          </div>
+        </div>
+        <div class="controls">
+          <button id="playBtn" class="ghost small">播放全部</button>
+          <button id="restartBtn" class="ghost small">全部從頭</button>
+          <span id="mainInfo" class="maininfo"></span>
+          <span class="spacer"></span>
+          <span class="layers">圖層：
+            <label><input type="checkbox" data-layer="zone" checked> 流區</label>
+            <label><input type="checkbox" data-layer="box" checked> 人物框</label>
+            <label><input type="checkbox" data-layer="id" checked> 追蹤編號</label>
+          </span>
+        </div>
+        <div class="thumbs" id="thumbs"></div>
+        <div class="timeline">
+          <canvas id="tl"></canvas>
+          <div class="legend"><span><i class="sw zone"></i>有疑似離岸流</span><span><i class="sw inz"></i>有人在流區</span><span><i class="sw alarm"></i>警報</span><span>點一下跳到該時間</span><span id="tlTime" class="tltime"></span></div>
+        </div>
+      </div>
+      <aside class="queue">
+        <h2>警報佇列 <span id="qCount" class="count"></span></h2>
+        <div id="cards"></div>
+        <div id="hints"></div>
+        <h3>已處理</h3>
+        <div id="done" class="done"><p class="muted">尚無</p></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 影片與分析 -->
+  <section id="view-library" class="view">
+    <div class="page">
+      <div id="drop" class="drop">
+        <strong>拖入 MP4 影片</strong>，或 <label class="link">點此選擇檔案<input id="file" type="file" accept="video/*,.mp4,.mov,.m4v" multiple hidden></label>
+        <p class="muted">可一次匯入多支，每支當作一個鏡頭。影片只存在這台電腦（prototype/app/data），不會上傳到外部。</p>
+        <div id="uploads"></div>
+      </div>
+      <div class="libbar">
+        <span id="modelState" class="muted"></span>
+        <span class="spacer"></span>
+        <button id="analyzeAll" class="primary small">分析全部未分析的影片</button>
+      </div>
+      <table class="lib">
+        <thead><tr><th>鏡頭名稱</th><th>影片</th><th>影片來源（展示時會顯示）</th><th>靈敏度</th><th>狀態</th><th>放到值班畫面</th><th></th></tr></thead>
+        <tbody id="libBody"></tbody>
+      </table>
+      <p class="muted note">影片來源：使用別人的影片展示時請填作者與授權（例如「RipVIS 資料集，CC BY-NC 4.0」），值班畫面與匯出片段都會顯示。</p>
+      <p class="muted note">靈敏度：「標準」誤報較少（固定攝影機約 10%），「高靈敏」流區找得較多但誤報約 24–32%。分析速度約為影片長度的 1.3–1.4 倍；第一次分析需先載入模型。</p>
+    </div>
+  </section>
+
+  <!-- 事件紀錄 -->
+  <section id="view-log" class="view">
+    <div class="page">
+      <div class="libbar noprint">
+        <h2>警報事件</h2><span class="spacer"></span>
+        <a class="btn small" id="csvEvents" href="/api/events.csv">匯出事件 CSV</a>
+        <a class="btn small" id="csvAcks" href="/api/acks.csv">匯出操作紀錄 CSV</a>
+        <button class="btn small" id="printBtn">列印／存成 PDF</button>
+      </div>
+      <h1 class="printonly">AquaGuard 警報事件紀錄</h1>
+      <table class="lib" id="evTable">
+        <thead><tr><th>鏡頭</th><th>影片</th><th>靈敏度</th><th>事件</th><th>影片時間</th><th>持續</th><th>流區內最多人數</th><th>處理結果</th><th>處理人員</th><th>反應</th><th class="noprint clipcol">標註片段（前後 10 秒）</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <h2>操作紀錄</h2>
+      <table class="lib" id="ackTable">
+        <thead><tr><th>確認時間</th><th>鏡頭</th><th>事件</th><th>處理結果</th><th>處理人員</th><th>反應秒數</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="muted note fullonly">標成「誤報」的片段會自動存一份原始畫面到 prototype/app/data/false_alarms，日後可當重新訓練與調整門檻的資料。</p>
+      <p class="muted note staticonly">這是展示版：影片已預先分析，確認紀錄只存在這台裝置的瀏覽器裡。匯入新影片、標註片段下載需要在電腦上執行完整版。</p>
+    </div>
+  </section>
+
+  <!-- 能力與限制 -->
+  <section id="view-about" class="view">
+    <div class="page prose">
+      <h1>這個系統會做什麼、不會做什麼</h1>
+      <p class="callout">畫面上的結果都是<strong>「疑似」</strong>，只是輔助值班人員判斷，不能取代人工巡視。</p>
+      <h2>判斷方式</h2>
+      <ul>
+        <li><strong>離岸流：</strong>每秒分析 1 次（模型 b3color10），取最近 3 次的結果畫出疑似流區（橙色虛線）。</li>
+        <li><strong>人物：</strong>每秒偵測 4 次（COCO-YOLO26x，切塊偵測），並追蹤編號。</li>
+        <li><strong>警報：</strong>人物框底部中心（腳點）落在流區內，同一人最近 3 次中有 2 次在流區，就發出警報；連續 3 秒沒人在流區才解除。</li>
+        <li><strong>過濾：</strong>大半被人物框蓋住的流區、或小於畫面 0.04% 的流區不算（避免把近距離的人當成流區）。</li>
+      </ul>
+      <h2>測試成績（本專案自己的測試，不是保證）</h2>
+      <table class="lib">
+        <thead><tr><th>項目</th><th>標準（0.25）</th><th>高靈敏（0.05）</th></tr></thead>
+        <tbody>
+          <tr><td>固定攝影機、沒看過的影片：流區位置正確</td><td>49.9%</td><td>61.8%</td></tr>
+          <tr><td>固定攝影機、沒看過的影片：誤報</td><td>10.4%</td><td>32.0%</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><strong>人物偵測：</strong>岸邊鏡頭測試組找到 83.0% 的人，平均每張畫面多框 1.91 個；海上遠處小目標只找到約 32%。</li>
+        <li><strong>結合測試（31 支影片）：</strong>應該警報的 2 支抓到 1 支；不應警報的 19 支沒有誤報。近距離人物被當成流區的誤報已修正，但修正是看過測試結果後做的，還需要新影片驗證。</li>
+      </ul>
+      <h2>已知限制</h2>
+      <ul>
+        <li>正上方的空拍畫面，可能完全畫不出流區，因此有人在裡面也不會警報（測試中漏掉的那支就是這種）。</li>
+        <li>遠處、很小的人容易漏掉；浪花、漂浮物偶爾會被當成人。</li>
+        <li>還不是即時：分析時間約為影片長度的 1.3–1.4 倍，所以原型是「先分析、再播放」。</li>
+        <li>不偵測溺水或求救動作（需要新資料與訓練）。夜間、雨霧、逆光尚未測試。</li>
+        <li>警報逾 30 秒未確認時，原型只會標示「逾時」；正式版才會自動通知下一位救生員或監控中心。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<script>window.AG_STATIC = true;</script>
+<script src="app.js?v=20261212164229"></script>
+</body>
+</html>
