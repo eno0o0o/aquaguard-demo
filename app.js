@@ -64,7 +64,11 @@ if (STATIC) {
     downloadCsv("aquaguard_acks.csv", ["確認時間", "鏡頭", "事件", "事件開始", "處理結果", "處理人員", "警報響起時間", "反應秒數"],
       A.map(a => [fmtTs(a.acked_at), a.camera, a.event_idx + 1, mmss(a.event_start), a.action === "go" ? "前往處理" : "誤報", a.operator, fmtTs(a.raised_at), a.latency_s]));
   };
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(e => console.warn("SW", e));
+  if ("serviceWorker" in navigator) {
+    const hadOld = !!navigator.serviceWorker.controller;  // 已裝過舊版快取的裝置：新版接手後自動重新整理一次
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(e => console.warn("SW", e));
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadOld && !S.started && !window._agReloaded) { window._agReloaded = true; location.reload(); } });
+  }
 }
 const jpost = (url, body, method = "POST") => api(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 const mmss = s => { s = Math.max(0, s || 0); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
