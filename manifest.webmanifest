@@ -1,14 +1,14 @@
 {
- "name": "AquaGuard 水域安全 AI 偵測（展示版）",
+ "name": "AquaGuard Water-Safety AI (Demo)",
  "short_name": "AquaGuard",
- "lang": "zh-Hant",
+ "lang": "en",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
  "background_color": "#031531",
  "theme_color": "#031531",
- "description": "自動標示疑似離岸流區，有人進入時發出警報（原型展示）。",
+ "description": "Marks possible rip-current zones and raises an alert when someone enters one (prototype demo).",
  "icons": [
   {
    "src": "icons/icon-192.png",

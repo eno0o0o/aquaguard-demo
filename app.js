@@ -3,7 +3,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const ESCALATE_S = 30;            // 警報多久沒確認就標示逾時（秒）
 const ORANGE = "#f5a524", RED = "#e5484d", GREEN = "#3fb950", DROWN = "#b57bee";
-const STATUS = { new: "未分析", converting: "轉檔中", queued: "排隊中", analyzing: "分析中", done: "完成", error: "失敗", cancelled: "已取消" };
+const STATUS = { new: "Not analyzed", converting: "Converting", queued: "Queued", analyzing: "Analyzing", done: "Done", error: "Failed", cancelled: "Cancelled" };
 
 const S = {
   state: null, cams: [], main: null, playing: false, started: false, manualAt: 0,
@@ -23,14 +23,14 @@ const SH = { meta: null, res: {} };
 const lsAcks = () => { try { return JSON.parse(localStorage.getItem("ag_acks") || "[]"); } catch (e) { return []; } };
 async function staticApi(url, opt) {
   const m = (opt.method || "GET").toUpperCase();
-  if (!SH.meta) { const r = await fetch("data/cameras.json", { cache: "no-cache" }); if (!r.ok) throw new Error("找不到展示資料"); SH.meta = await r.json(); }
+  if (!SH.meta) { const r = await fetch("data/cameras.json", { cache: "no-cache" }); if (!r.ok) throw new Error("Demo data not found"); SH.meta = await r.json(); }
   const vs = SH.meta.videos, res = async id => SH.res[id] || (SH.res[id] = await (await fetch(`data/${id}.json`)).json());
-  if (url === "/api/state") return { videos: vs, model_state: "展示版（預先分析）", model: SH.meta.model, sens: SH.meta.sens, now: now() };
+  if (url === "/api/state") return { videos: vs, model_state: "Demo (pre-analyzed)", model: SH.meta.model, sens: SH.meta.sens, now: now() };
   const mm = url.match(/^\/api\/videos\/(\w+)\/result$/); if (mm) return res(mm[1]);
   if (url === "/api/acks" && m === "POST") {
     const d = JSON.parse(opt.body), v = vs.find(v => v.id === d.video_id), e = (await res(d.video_id)).events[d.event_idx], t = now();
     const A = lsAcks(); A.push({ id: A.length + 1, video_id: v.id, camera: v.camera, event_idx: e.idx, event_start: e.start, event_end: e.end, action: d.action,
-      operator: (d.operator || "").trim() || "未填", raised_at: d.raised_at, acked_at: t, latency_s: Math.round((t - d.raised_at) * 10) / 10 });
+      operator: (d.operator || "").trim() || "Not entered", raised_at: d.raised_at, acked_at: t, latency_s: Math.round((t - d.raised_at) * 10) / 10 });
     localStorage.setItem("ag_acks", JSON.stringify(A)); return { ok: true };
   }
   if (url === "/api/acks") return lsAcks().sort((a, b) => b.acked_at - a.acked_at);
@@ -39,30 +39,30 @@ async function staticApi(url, opt) {
     for (const v of vs) for (const e of (await res(v.id)).events) {
       const a = last[v.id + ":" + e.idx], r = await res(v.id);
       rows.push({ video_id: v.id, camera: v.camera, video: v.orig_name, credit: v.credit || "", sens: r.sens_label, idx: e.idx, start: e.start, end: e.end,
-        dur: Math.round((e.end - e.start) * 10) / 10, max_in_zone: e.max_in_zone, action: a ? (a.action === "go" ? "前往處理" : "誤報") : "",
+        dur: Math.round((e.end - e.start) * 10) / 10, max_in_zone: e.max_in_zone, action: a ? (a.action === "go" ? "Responded" : "False alarm") : "",
         operator: a ? a.operator : "", acked_at: a ? a.acked_at : null, latency_s: a ? a.latency_s : null });
     }
     return rows;
   }
-  throw new Error("展示版沒有這個功能（需要在電腦上執行完整版）");
+  throw new Error("Not available in the demo (requires the full version on a computer)");
 }
 function downloadCsv(name, header, rows) {
   const q = x => { x = String(x ?? ""); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
   const blob = new Blob(["﻿" + [header, ...rows].map(r => r.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-const fmtTs = t => t ? new Date(t * 1000).toLocaleString("zh-TW", { hour12: false }) : "";
+const fmtTs = t => t ? new Date(t * 1000).toLocaleString("en-GB", { hour12: false }) : "";
 if (STATIC) {
   document.body.classList.add("static");
   $("#csvEvents").onclick = async e => {
     e.preventDefault(); const evs = await api("/api/events");
-    downloadCsv("aquaguard_events.csv", ["鏡頭", "影片", "影片來源", "靈敏度", "事件", "開始", "結束", "持續秒數", "流區內最多人數", "處理結果", "處理人員", "確認時間", "反應秒數"],
-      evs.map(r => [r.camera, r.video, r.credit, r.sens, r.idx + 1, mmss(r.start), mmss(r.end), r.dur, r.max_in_zone, r.action || "未確認", r.operator, fmtTs(r.acked_at), r.latency_s ?? ""]));
+    downloadCsv("aquaguard_events.csv", ["Camera", "Video", "Video source", "Sensitivity", "Event", "Start", "End", "Duration (s)", "Max people in zone", "Outcome", "Responder", "Acknowledged at", "Response time (s)"],
+      evs.map(r => [r.camera, r.video, r.credit, r.sens, r.idx + 1, mmss(r.start), mmss(r.end), r.dur, r.max_in_zone, r.action || "Unacknowledged", r.operator, fmtTs(r.acked_at), r.latency_s ?? ""]));
   };
   $("#csvAcks").onclick = async e => {
     e.preventDefault(); const A = (await api("/api/acks")).reverse();
-    downloadCsv("aquaguard_acks.csv", ["確認時間", "鏡頭", "事件", "事件開始", "處理結果", "處理人員", "警報響起時間", "反應秒數"],
-      A.map(a => [fmtTs(a.acked_at), a.camera, a.event_idx + 1, mmss(a.event_start), a.action === "go" ? "前往處理" : "誤報", a.operator, fmtTs(a.raised_at), a.latency_s]));
+    downloadCsv("aquaguard_acks.csv", ["Acknowledged at", "Camera", "Event", "Event start", "Outcome", "Responder", "Alert raised at", "Response time (s)"],
+      A.map(a => [fmtTs(a.acked_at), a.camera, a.event_idx + 1, mmss(a.event_start), a.action === "go" ? "Responded" : "False alarm", a.operator, fmtTs(a.raised_at), a.latency_s]));
   };
   if ("serviceWorker" in navigator) {
     const hadOld = !!navigator.serviceWorker.controller;  // 已裝過舊版快取的裝置：新版接手後自動重新整理一次
@@ -72,8 +72,8 @@ if (STATIC) {
 }
 const jpost = (url, body, method = "POST") => api(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 const mmss = s => { s = Math.max(0, s || 0); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
-const mmssInt = s => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)} 分 ${s % 60} 秒`; };
-const hhmmss = t => new Date(t * 1000).toLocaleTimeString("zh-TW", { hour12: false });
+const mmssInt = s => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)} min ${s % 60} s`; };
+const hhmmss = t => new Date(t * 1000).toLocaleTimeString("en-GB", { hour12: false });
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const now = () => Date.now() / 1000;
 
@@ -87,15 +87,15 @@ $("#nav").addEventListener("click", e => { const b = e.target.closest("button");
 document.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (g) show(g.dataset.goto); });
 const opIn = $("#operator"); opIn.value = localStorage.getItem("ag_operator") || "";
 opIn.addEventListener("input", () => { localStorage.setItem("ag_operator", opIn.value); opIn.classList.remove("need"); });
-function renderSound() { $("#soundBtn").textContent = S.sound ? "警示音：開" : "警示音：關"; }
+function renderSound() { $("#soundBtn").textContent = S.sound ? "Sound: on" : "Sound: off"; }
 $("#soundBtn").onclick = () => { S.sound = !S.sound; localStorage.setItem("ag_sound", S.sound ? "on" : "off"); renderSound(); if (S.sound) ensureAudio(); updateSound(); };
 renderSound();
-setInterval(() => { $("#clock").textContent = new Date().toLocaleTimeString("zh-TW", { hour12: false }); }, 500);
+setInterval(() => { $("#clock").textContent = new Date().toLocaleTimeString("en-GB", { hour12: false }); }, 500);
 
 function renderMeta() {
   const st = S.state; if (!st) return;
   const sens = [...new Set(S.cams.map(c => c.res.sens_label))];
-  $("#meta").textContent = `展示模式 · ${S.cams.length} 個鏡頭 · 模型 b3color10＋YOLO26x · ${sens.length ? sens.join("／") + "靈敏度" : "—"}`;
+  $("#meta").textContent = `Demo · ${S.cams.length} cameras · b3color10 + YOLO26x · ${sens.length ? sens.join(" / ") : "—"}`;
 }
 
 // ---------------- 聲音（WebAudio，需使用者先按過按鈕） ----------------
@@ -166,7 +166,7 @@ async function makeCam(v) {
   const cam = { v, res, el, thumb, ts: Float64Array.from(res.frames.map(f => f.t)), raised: new Map(), lastT: 0, state: "ok", device: null, waitSince: null };
   cam.seg = segments(cam);
   thumb.onclick = () => { S.main = cam; S.manualAt = now(); markSel(); };
-  el.addEventListener("error", () => setDevice(cam, "影片無法播放"));
+  el.addEventListener("error", () => setDevice(cam, "Video cannot play"));
   el.addEventListener("waiting", () => { cam.waitSince = now(); });
   el.addEventListener("playing", () => { cam.waitSince = null; setDevice(cam, null); });
   return cam;
@@ -204,13 +204,13 @@ function drawScene(ctx, cam, x, y, w, h, scale = 1) {
   if (S.layers.box && fr.lost) {  // 疑似溺水者沒入水中、偵測不到：標示最後位置
     const [x1, y1, x2, y2] = fr.lost, cx = x + (x1 + x2) / 2 * w, cy = y + (y1 + y2) / 2 * h, rr = Math.max(14 * scale, (x2 - x1) * w);
     ctx.save(); ctx.setLineDash([5 * scale, 4 * scale]); ctx.lineWidth = 2.5 * scale; ctx.strokeStyle = RED;
-    ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); tag("最後位置", cx - rr, cy - rr - 2 * scale);
+    ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); tag("Last seen", cx - rr, cy - rr - 2 * scale);
   }
   if (S.layers.box) for (const [x1, y1, x2, y2, id, inz, , dr] of fr.p) {
     const pad = dr ? 6 * scale : 0;
     ctx.strokeStyle = inz ? RED : GREEN; ctx.lineWidth = (inz ? 3 : 1.5) * scale;
     ctx.strokeRect(x + x1 * w - pad, y + y1 * h - pad, (x2 - x1) * w + 2 * pad, (y2 - y1) * h + 2 * pad);
-    if (dr) { tag("疑似溺水", x + x1 * w - pad, y + y1 * h - pad - 2 * scale); continue; }
+    if (dr) { tag("Possible drowning", x + x1 * w - pad, y + y1 * h - pad - 2 * scale); continue; }
     if (S.layers.id && id >= 0) {
       ctx.font = `${Math.round(12 * scale)}px sans-serif`; const tx = String(id), tw = ctx.measureText(tx).width + 6 * scale;
       ctx.fillStyle = inz ? RED : "rgba(0,0,0,.6)"; ctx.fillRect(x + x1 * w, y + y1 * h - 15 * scale, tw, 15 * scale);
@@ -238,7 +238,7 @@ function drawMain() {
 function drawTimeline() {
   const ctx = tlC.getContext("2d"), r = sizeCanvas(tlC), W = tlC.width, H = tlC.height; ctx.clearRect(0, 0, W, H);
   const cam = S.main; if (!cam) return;
-  const t = cam.el.currentTime, L = 78 * r, rows = [["流區", "zone", ORANGE], ["人在流區", "inz", "#f0848a"], ["溺水", "drown", DROWN], ["警報", "alarm", RED]], rh = 11 * r, gap = 6 * r, sec = cam.res.sec || 1;
+  const t = cam.el.currentTime, L = 78 * r, rows = [["Rip zone", "zone", ORANGE], ["In zone", "inz", "#f0848a"], ["Drowning", "drown", DROWN], ["Alert", "alarm", RED]], rh = 11 * r, gap = 6 * r, sec = cam.res.sec || 1;
   ctx.font = `${12 * r}px sans-serif`; ctx.textBaseline = "middle";
   rows.forEach(([lab, k, col], i) => {
     const y = 4 * r + i * (rh + gap);
@@ -268,9 +268,9 @@ function tickCam(cam) {
   if (ev && !cam.raised.has(ev.idx)) raise(cam, ev);
   const state = ev ? "alarm" : fr && fr.z >= 0 ? "hint" : "ok";
   if (state !== cam.state) { cam.state = state; renderSide(); }
-  if (cam.waitSince && now() - cam.waitSince > 3 && S.playing) setDevice(cam, "畫面停止更新");
+  if (cam.waitSince && now() - cam.waitSince > 3 && S.playing) setDevice(cam, "Feed stopped updating");
   cam.thumb.className = "thumb" + (cam === S.main ? " sel" : "") + (cam.device ? " device" : state === "alarm" ? " alarm" : state === "hint" ? " hint" : "");
-  cam.thumb.querySelector(".st").textContent = cam.device ? "異常" : state === "alarm" ? "警報" : state === "hint" ? "疑似離岸流" : "";
+  cam.thumb.querySelector(".st").textContent = cam.device ? "Fault" : state === "alarm" ? "ALERT" : state === "hint" ? "Possible rip" : "";
 }
 
 function raise(cam, ev) {
@@ -284,8 +284,8 @@ async function ack(card, action) {
   if (card.acked || card.busy) return; card.busy = true;
   try {
     await jpost("/api/acks", { video_id: card.cam.v.id, event_idx: card.ev.idx, action, operator: opIn.value, raised_at: card.raisedAt });
-    card.acked = action; card.ackedAt = now(); card.operator = opIn.value.trim() || "未填";
-  } catch (e) { alert("無法記錄：" + e.message); }
+    card.acked = action; card.ackedAt = now(); card.operator = opIn.value.trim() || "Not entered";
+  } catch (e) { alert("Could not save: " + e.message); }
   card.busy = false; renderCards(); updateSound();
 }
 
@@ -295,8 +295,8 @@ function renderCards() {
   $("#qCount").textContent = open.length || "";
   box.replaceChildren(...open.map(c => {
     const d = document.createElement("div"); d.className = "card alarm"; c.el = d;
-    d.innerHTML = `<div class="t1"></div><div class="t2"></div><div class="t3"></div>${c.img ? `<img alt="警報當下畫面">` : ""}
-      <div class="acts"><button class="go">前往處理</button><button class="fa">誤報</button></div>`;
+    d.innerHTML = `<div class="t1"></div><div class="t2"></div><div class="t3"></div>${c.img ? `<img alt="Snapshot at alert">` : ""}
+      <div class="acts"><button class="go">Respond</button><button class="fa">False alarm</button></div>`;
     if (c.img) d.querySelector("img").src = c.img;
     d.querySelector(".go").onclick = () => ack(c, "go"); d.querySelector(".fa").onclick = () => ack(c, "false");
     const focus = () => { S.main = c.cam; S.manualAt = now(); markSel(); }; d.querySelector(".t1").onclick = focus; if (c.img) d.querySelector("img").onclick = focus;
@@ -304,11 +304,11 @@ function renderCards() {
   }));
   updateCardText();
   const done = S.cards.filter(c => c.acked).slice(0, 30), db = $("#done");
-  if (!done.length) db.innerHTML = `<p class="muted">尚無</p>`;
+  if (!done.length) db.innerHTML = `<p class="muted">None yet</p>`;
   else db.replaceChildren(...done.map(c => {
     const d = document.createElement("div"); d.className = "row";
-    d.innerHTML = `<b>${esc(c.cam.v.camera)} · 事件 ${c.ev.idx + 1}</b> · ${c.acked === "go" ? "前往處理" : "誤報"} · ${esc(c.operator)}<br>
-      ${hhmmss(c.ackedAt)} · 反應 ${(c.ackedAt - c.raisedAt).toFixed(1)} 秒<a>回看</a>`;
+    d.innerHTML = `<b>${esc(c.cam.v.camera)} · Event ${c.ev.idx + 1}</b> · ${c.acked === "go" ? "Responded" : "False alarm"} · ${esc(c.operator)}<br>
+      ${hhmmss(c.ackedAt)} · response ${(c.ackedAt - c.raisedAt).toFixed(1)} s<a>Replay</a>`;
     d.querySelector("a").onclick = () => { S.main = c.cam; S.manualAt = now(); markSel(); c.cam.el.currentTime = Math.max(0, c.ev.start - 3); };
     return d;
   }));
@@ -320,23 +320,23 @@ function updateCardText() {
     if (active) c.peak = Math.max(c.peak || 0, c.cam.nIn);
     const n = active && c.cam.nIn ? c.cam.nIn : (c.peak || c.ev.max_in_zone);
     if (c.ev.kind === "drowning") {
-      c.el.querySelector(".t1").textContent = `${c.cam.v.camera} · 疑似溺水（概念模擬）`;
-      c.el.querySelector(".t2").textContent = active ? `警報 · ${c.cam.lost ? "人已沒入水中，請前往最後位置" : "持續掙扎、無法前進"} · 已持續 ${Math.max(0, t - c.ev.start).toFixed(0)} 秒`
-        : `警報已結束 · 持續 ${(c.ev.end - c.ev.start).toFixed(0)} 秒 · 影片 ${mmss(c.ev.start)}`;
+      c.el.querySelector(".t1").textContent = `${c.cam.v.camera} · Possible drowning (concept simulation)`;
+      c.el.querySelector(".t2").textContent = active ? `ALERT · ${c.cam.lost ? "Swimmer went under: go to last seen position" : "Struggling, not making progress"} · ${Math.max(0, t - c.ev.start).toFixed(0)} s so far`
+        : `Alert ended · lasted ${(c.ev.end - c.ev.start).toFixed(0)} s · video ${mmss(c.ev.start)}`;
     } else {
-    c.el.querySelector(".t1").textContent = active && c.cam.nIn ? `${c.cam.v.camera} · ${n} 人在疑似離岸流區` : `${c.cam.v.camera} · 曾有 ${n} 人在疑似離岸流區`;
-    c.el.querySelector(".t2").textContent = active ? `警報 · 已持續 ${Math.max(0, t - c.ev.start).toFixed(0)} 秒 · 影片 ${mmss(c.ev.start)}`
-      : `警報已結束 · 持續 ${(c.ev.end - c.ev.start).toFixed(0)} 秒 · 影片 ${mmss(c.ev.start)}`;
+    c.el.querySelector(".t1").textContent = active && c.cam.nIn ? `${c.cam.v.camera} · ${n} in possible rip zone` : `${c.cam.v.camera} · ${n} were in possible rip zone`;
+    c.el.querySelector(".t2").textContent = active ? `ALERT · ${Math.max(0, t - c.ev.start).toFixed(0)} s so far · video ${mmss(c.ev.start)}`
+      : `Alert ended · lasted ${(c.ev.end - c.ev.start).toFixed(0)} s · video ${mmss(c.ev.start)}`;
     }
-    c.el.querySelector(".t3").textContent = over ? `已 ${wait.toFixed(0)} 秒未確認：正式版會自動通知下一位救生員` : `等待確認 ${wait.toFixed(0)} 秒`;
+    c.el.querySelector(".t3").textContent = over ? `Unacknowledged for ${wait.toFixed(0)} s: the full version would notify the next lifeguard` : `Awaiting response · ${wait.toFixed(0)} s`;
     c.el.classList.toggle("over", over);
   }
 }
 function renderSide() {
   const items = [];
   for (const c of S.cams) {
-    if (c.device) items.push(`<div class="card device"><div class="t1">${esc(c.v.camera)} · ${esc(c.device)}</div><div class="t2">設備警告 · 不影響其他鏡頭</div></div>`);
-    else if (c.state === "hint") items.push(`<div class="card hint"><div class="t1">${esc(c.v.camera)} · 疑似離岸流</div><div class="t2">提示 · 目前無人在流區</div></div>`);
+    if (c.device) items.push(`<div class="card device"><div class="t1">${esc(c.v.camera)} · ${esc(c.device)}</div><div class="t2">Device warning · other cameras unaffected</div></div>`);
+    else if (c.state === "hint") items.push(`<div class="card hint"><div class="t1">${esc(c.v.camera)} · Possible rip current</div><div class="t2">Notice · nobody in the zone</div></div>`);
   }
   $("#hints").innerHTML = items.join("");
 }
@@ -348,16 +348,16 @@ function loop() {
   drawMain(); drawTimeline();
   const cam = S.main, b = $("#banner"), wrap = $("#mainwrap");
   if (cam && cam.state === "alarm") {
-    const what = cam.ev.kind === "drowning" ? `疑似溺水（概念模擬）${cam.lost ? " · 人已沒入水中，標示最後位置" : ""}`
-      : cam.nIn ? cam.nIn + " 人在疑似離岸流區" : "剛才有人在流區，持續監看";
-    b.className = "banner alarm"; b.textContent = `警報 · ${cam.v.camera} · ${what} · 已持續 ${Math.max(0, cam.el.currentTime - cam.ev.start).toFixed(0)} 秒`;
-  } else if (cam && cam.state === "hint") { b.className = "banner hint"; b.textContent = `${cam.v.camera} · 疑似離岸流 · 目前無人在流區`; }
+    const what = cam.ev.kind === "drowning" ? `Possible drowning (concept simulation)${cam.lost ? " · swimmer went under, last seen position marked" : ""}`
+      : cam.nIn ? cam.nIn + " in possible rip zone" : "Someone was just in the zone: keep watching";
+    b.className = "banner alarm"; b.textContent = `ALERT · ${cam.v.camera} · ${what} · ${Math.max(0, cam.el.currentTime - cam.ev.start).toFixed(0)} s`;
+  } else if (cam && cam.state === "hint") { b.className = "banner hint"; b.textContent = `${cam.v.camera} · Possible rip current · nobody in the zone`; }
   else b.className = "banner hidden";
   wrap.classList.toggle("alarm", !!cam && cam.state === "alarm");
-  $("#mainInfo").textContent = cam ? `主畫面：${cam.v.camera}（${cam.res.sens_label}）` : "";
-  const dc = $(".disclaimer"), dt = cam && cam.res.sim ? "概念模擬 · 溺水者為電腦合成" : "疑似 · 僅供輔助判斷";
+  $("#mainInfo").textContent = cam ? `Main view: ${cam.v.camera} (${cam.res.sens_label})` : "";
+  const dc = $(".disclaimer"), dt = cam && cam.res.sim ? "Concept simulation · swimmer is computer-generated" : "Possible detections · decision support only";
   if (dc.textContent !== dt) { dc.textContent = dt; dc.classList.toggle("sim", !!(cam && cam.res.sim)); }
-  const cr = $("#credit"), ct = cam && cam.v.credit ? `影片來源：${cam.v.credit}` : "";
+  const cr = $("#credit"), ct = cam && cam.v.credit ? `Source: ${cam.v.credit}` : "";
   if (cr.textContent !== ct) { cr.textContent = ct; cr.classList.toggle("hidden", !ct); }
   if (performance.now() - lastUi > 250) { lastUi = performance.now(); updateCardText(); }
   requestAnimationFrame(loop);
@@ -372,49 +372,49 @@ drop.addEventListener("drop", e => uploadFiles(e.dataTransfer.files));
 $("#file").addEventListener("change", e => { uploadFiles(e.target.files); e.target.value = ""; });
 function uploadFiles(files) { for (const f of files) upload(f); }
 function upload(f) {
-  const row = document.createElement("div"); row.className = "up"; row.textContent = `${f.name}：上傳中 0%`; $("#uploads").appendChild(row);
+  const row = document.createElement("div"); row.className = "up"; row.textContent = `${f.name}: uploading 0%`; $("#uploads").appendChild(row);
   const x = new XMLHttpRequest(); x.open("POST", `/api/videos?name=${encodeURIComponent(f.name)}`);
-  x.upload.onprogress = e => { if (e.lengthComputable) row.textContent = `${f.name}：上傳中 ${Math.round(e.loaded / e.total * 100)}%`; };
+  x.upload.onprogress = e => { if (e.lengthComputable) row.textContent = `${f.name}: uploading ${Math.round(e.loaded / e.total * 100)}%`; };
   x.onload = () => {
     if (x.status === 200) { row.remove(); refresh(); }
-    else { let m = x.statusText; try { m = JSON.parse(x.responseText).error; } catch (e) { } row.textContent = `${f.name}：失敗（${m}）`; row.classList.add("st-error"); }
+    else { let m = x.statusText; try { m = JSON.parse(x.responseText).error; } catch (e) { } row.textContent = `${f.name}: failed (${m})`; row.classList.add("st-error"); }
   };
-  x.onerror = () => { row.textContent = `${f.name}：上傳失敗`; };
+  x.onerror = () => { row.textContent = `${f.name}: upload failed`; };
   x.send(f);
 }
 
 function statusHtml(v) {
   const s = STATUS[v.status] || v.status;
   if (v.status === "analyzing") {
-    const loading = S.state.model_state === "載入中" && v.progress === 0;
-    return `${loading ? "載入模型中…" : `分析中 ${Math.round(v.progress * 100)}%`}${v.eta != null && !loading ? `<span class="sub">　剩約 ${mmssInt(v.eta)}</span>` : ""}
+    const loading = S.state.model_state === "Loading" && v.progress === 0;
+    return `${loading ? "Loading models…" : `Analyzing ${Math.round(v.progress * 100)}%`}${v.eta != null && !loading ? `<span class="sub"> · about ${mmssInt(v.eta)} left</span>` : ""}
       <div class="bar"><i style="width:${(v.progress * 100).toFixed(1)}%"></i></div>`;
   }
-  if (v.status === "done") return `<span class="st-done">完成</span> · ${v.n_events} 次警報`;
-  if (v.status === "error") return `<span class="st-error">失敗</span><div class="sub">${esc(v.error)}</div>`;
-  if (v.status === "converting") return `<span class="st-warn">轉檔中</span><div class="sub">此編碼瀏覽器無法直接播放，正在轉成 H.264</div>`;
+  if (v.status === "done") return `<span class="st-done">Done</span> · ${v.n_events} alert(s)`;
+  if (v.status === "error") return `<span class="st-error">Failed</span><div class="sub">${esc(v.error)}</div>`;
+  if (v.status === "converting") return `<span class="st-warn">Converting</span><div class="sub">Browsers cannot play this codec; converting to H.264</div>`;
   return s;
 }
 function renderLibrary() {
   const body = $("#libBody"), vs = S.state.videos;
   if (body.contains(document.activeElement) && document.activeElement.type === "text") return;  // 正在改名時不重畫
-  $("#modelState").textContent = `模型：${S.state.model_state}`;
-  if (!vs.length) { body.innerHTML = `<tr class="empty-row"><td colspan="7">尚未匯入影片</td></tr>`; return; }
+  $("#modelState").textContent = `Model: ${S.state.model_state}`;
+  if (!vs.length) { body.innerHTML = `<tr class="empty-row"><td colspan="7">No videos imported yet</td></tr>`; return; }
   body.replaceChildren(...vs.map(v => {
     const tr = document.createElement("tr"), busy = ["queued", "analyzing", "converting"].includes(v.status);
     tr.innerHTML = `<td><input type="text" value="${esc(v.camera)}"></td>
       <td><div class="fname" title="${esc(v.orig_name)}">${esc(v.orig_name)}</div><div class="sub">${mmss(v.sec)} · ${v.w}×${v.h} · ${v.fps.toFixed(0)} fps</div></td>
-      <td><input type="text" class="credit-in" placeholder="作者、授權" value="${esc(v.credit || "")}"></td>
+      <td><input type="text" class="credit-in" placeholder="Author, license" value="${esc(v.credit || "")}"></td>
       <td><select ${busy ? "disabled" : ""}>${Object.entries(S.state.sens).map(([k, l]) => `<option value="${k}" ${k === v.sens ? "selected" : ""}>${l}</option>`).join("")}</select></td>
       <td>${statusHtml(v)}</td>
       <td><input type="checkbox" ${v.in_demo ? "checked" : ""}></td>
       <td style="white-space:nowrap"></td>`;
     const acts = tr.lastElementChild;
     const btn = (label, cls, fn) => { const b = document.createElement("button"); b.className = cls; b.textContent = label; b.onclick = fn; acts.appendChild(b); acts.append(" "); };
-    if (busy && v.status !== "converting") btn("取消", "ghost small", () => api(`/api/videos/${v.id}/cancel`, { method: "POST" }).then(refresh));
-    else if (!busy) btn(v.status === "done" ? "重新分析" : "分析", v.status === "done" ? "ghost small" : "primary small", () => jpost(`/api/videos/${v.id}/analyze`, { sens: tr.querySelector("select").value }).then(refresh).catch(e => alert(e.message)));
-    btn("刪除", "ghost small", () => {
-      if (confirm(`刪除「${v.orig_name}」？\n會移除 App 內的影片副本、分析結果與片段；你原本的檔案不受影響。`)) api(`/api/videos/${v.id}`, { method: "DELETE" }).then(refresh);
+    if (busy && v.status !== "converting") btn("Cancel", "ghost small", () => api(`/api/videos/${v.id}/cancel`, { method: "POST" }).then(refresh));
+    else if (!busy) btn(v.status === "done" ? "Re-analyze" : "Analyze", v.status === "done" ? "ghost small" : "primary small", () => jpost(`/api/videos/${v.id}/analyze`, { sens: tr.querySelector("select").value }).then(refresh).catch(e => alert(e.message)));
+    btn("Delete", "ghost small", () => {
+      if (confirm(`Delete "${v.orig_name}"?\nThis removes the app's copy of the video, its analysis and clips. Your original file is not affected.`)) api(`/api/videos/${v.id}`, { method: "DELETE" }).then(refresh);
     });
     tr.querySelector("input[type=text]").onchange = e => jpost(`/api/videos/${v.id}`, { camera: e.target.value }, "PATCH").then(refresh);
     tr.querySelector(".credit-in").onchange = e => jpost(`/api/videos/${v.id}`, { credit: e.target.value }, "PATCH").then(refresh);
@@ -432,27 +432,27 @@ $("#analyzeAll").onclick = async () => {
 async function loadLog() {
   const [evs, acks] = await Promise.all([api("/api/events"), api("/api/acks")]);
   const eb = $("#evTable tbody"), ab = $("#ackTable tbody");
-  eb.innerHTML = evs.length ? "" : `<tr class="empty-row"><td colspan="11">還沒有警報事件（需先分析影片）</td></tr>`;
+  eb.innerHTML = evs.length ? "" : `<tr class="empty-row"><td colspan="11">No alerts yet (analyze a video first)</td></tr>`;
   for (const r of evs) {
-    const tr = document.createElement("tr"), tag = r.action ? `<span class="tag ${r.action === "誤報" ? "false" : "go"}">${r.action}</span>` : `<span class="tag none">未確認</span>`;
+    const tr = document.createElement("tr"), tag = r.action ? `<span class="tag ${r.action === "False alarm" ? "false" : "go"}">${r.action}</span>` : `<span class="tag none">Unacknowledged</span>`;
     tr.innerHTML = `<td>${esc(r.camera)}</td><td class="fname" title="${esc(r.video)}">${esc(r.video)}</td><td>${esc(r.sens)}</td><td>${r.idx + 1}</td>
-      <td>${mmss(r.start)}–${mmss(r.end)}</td><td>${r.dur} 秒</td><td>${r.max_in_zone}</td><td>${tag}</td><td>${esc(r.operator)}</td>
-      <td>${r.latency_s != null ? r.latency_s + " 秒" : ""}</td><td class="noprint clipcol"><button class="btn small">下載</button></td>`;
+      <td>${mmss(r.start)}–${mmss(r.end)}</td><td>${r.dur} s</td><td>${r.max_in_zone}</td><td>${tag}</td><td>${esc(r.operator)}</td>
+      <td>${r.latency_s != null ? r.latency_s + " s" : ""}</td><td class="noprint clipcol"><button class="btn small">Download</button></td>`;
     const b = tr.querySelector("button");
     b.onclick = async () => {
-      b.disabled = true; b.textContent = "產生中…";
+      b.disabled = true; b.textContent = "Generating…";
       try {
         const res = await fetch(`/api/videos/${r.video_id}/clip/${r.idx}`); if (!res.ok) throw new Error((await res.json()).error);
         const url = URL.createObjectURL(await res.blob()), a = document.createElement("a");
-        a.href = url; a.download = `${r.camera}_事件${r.idx + 1}.mp4`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); b.textContent = "下載";
-      } catch (e) { b.textContent = "失敗"; alert("片段產生失敗：" + e.message); }
+        a.href = url; a.download = `${r.camera}_event${r.idx + 1}.mp4`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); b.textContent = "Download";
+      } catch (e) { b.textContent = "Failed"; alert("Clip generation failed: " + e.message); }
       b.disabled = false;
     };
     eb.appendChild(tr);
   }
-  ab.innerHTML = acks.length ? acks.map(a => `<tr><td>${new Date(a.acked_at * 1000).toLocaleString("zh-TW", { hour12: false })}</td><td>${esc(a.camera)}</td>
-    <td>${a.event_idx + 1}（影片 ${mmss(a.event_start)}）</td><td>${a.action === "go" ? "前往處理" : "誤報"}</td><td>${esc(a.operator)}</td><td>${a.latency_s}</td></tr>`).join("")
-    : `<tr class="empty-row"><td colspan="6">還沒有確認紀錄</td></tr>`;
+  ab.innerHTML = acks.length ? acks.map(a => `<tr><td>${new Date(a.acked_at * 1000).toLocaleString("en-GB", { hour12: false })}</td><td>${esc(a.camera)}</td>
+    <td>${a.event_idx + 1} (video ${mmss(a.event_start)})</td><td>${a.action === "go" ? "Responded" : "False alarm"}</td><td>${esc(a.operator)}</td><td>${a.latency_s}</td></tr>`).join("")
+    : `<tr class="empty-row"><td colspan="6">No responses yet</td></tr>`;
 }
 $("#printBtn").onclick = () => window.print();
 $("#banner").onclick = () => { if (S.cards.some(c => !c.acked)) $("#cards").scrollIntoView({ behavior: "smooth", block: "start" }); };  // 手機：點橫幅捲到警報卡
@@ -460,7 +460,7 @@ $("#banner").onclick = () => { if (S.cards.some(c => !c.acked)) $("#cards").scro
 // ---------------- 狀態輪詢 ----------------
 let timer = null;
 async function refresh() {
-  try { S.state = await api("/api/state"); } catch (e) { $("#meta").textContent = "無法連線到本機服務：請確認 AquaGuard 程式仍在執行"; return schedule(3000); }
+  try { S.state = await api("/api/state"); } catch (e) { $("#meta").textContent = "Cannot reach the local service: make sure AquaGuard is still running"; return schedule(3000); }
   renderLibrary(); await syncCams(); renderMeta();
   if (STATIC) return;  // 展示版內容固定，不用輪詢
   schedule(S.state.videos.some(v => ["queued", "analyzing", "converting"].includes(v.status)) ? 1000 : 3000);
